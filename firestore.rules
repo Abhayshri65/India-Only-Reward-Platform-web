@@ -1,0 +1,93 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function currentUserDoc() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    function isAdmin() {
+      return isSignedIn()
+        && currentUserDoc().data.role == "admin"
+        && currentUserDoc().data.status == "active";
+    }
+
+    match /users/{uid} {
+      allow read: if isSignedIn() && (request.auth.uid == uid || isAdmin());
+
+      allow create: if false;
+
+      allow update: if isSignedIn()
+        && request.auth.uid == uid
+        && request.resource.data.role == resource.data.role
+        && request.resource.data.status == resource.data.status
+        && request.resource.data.planId == resource.data.planId
+        && request.resource.data.pointsBalance == resource.data.pointsBalance
+        && request.resource.data.totalPointsEarned == resource.data.totalPointsEarned
+        && request.resource.data.todayAdsWatched == resource.data.todayAdsWatched
+        && request.resource.data.todayPointsEarned == resource.data.todayPointsEarned
+        && request.resource.data.lastEarnAt == resource.data.lastEarnAt
+        && request.resource.data.dailyResetAt == resource.data.dailyResetAt;
+
+      allow delete: if false;
+    }
+
+    match /plans/{planId} {
+      allow read: if true;
+      allow write: if false;
+    }
+
+    match /adminConfig/{docId} {
+      allow read: if isSignedIn();
+      allow write: if false;
+    }
+
+    match /earnLogs/{uid}/logs/{logId} {
+      allow read: if isSignedIn() && (request.auth.uid == uid || isAdmin());
+      allow write: if false;
+    }
+
+    match /transactions/{uid}/items/{txId} {
+      allow read: if isSignedIn() && (request.auth.uid == uid || isAdmin());
+      allow write: if false;
+    }
+
+    match /transactions/{txId} {
+      allow read: if isSignedIn()
+        && (
+          resource.data.uid == request.auth.uid
+          || isAdmin()
+        );
+      allow write: if false;
+    }
+
+    match /withdrawRequests/{requestId} {
+      allow read: if isSignedIn()
+        && (resource.data.uid == request.auth.uid || isAdmin());
+      allow create, update, delete: if false;
+    }
+
+    match /payments/{paymentId} {
+      allow read: if isSignedIn() && resource.data.uid == request.auth.uid;
+      allow write: if false;
+    }
+
+    match /providerLogs/{logId} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+
+    match /payoutLogs/{payoutId} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+
+    match /analytics/{eventId} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+  }
+}
